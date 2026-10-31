@@ -39,3 +39,7 @@ dist/
 
 # Ignore *.ipynb files in the project root directory
 *.ipynb
+
+# SQLite cache
+.cache/
+*.sqlite

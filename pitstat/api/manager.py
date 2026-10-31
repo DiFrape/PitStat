@@ -1,7 +1,9 @@
+from pathlib import Path
 from typing import Any, Dict, Optional, Union
 import pandas as pd
 
 from .base import BaseAPI
+from .cache import CacheManager
 from .openf1 import OpenF1API
 from .f1api import F1APIDev, F1ConnectAPI
 from .jolpica import JolpicaAPI
@@ -20,11 +22,23 @@ class F1APIManager:
         f1api_dev_client: Optional[F1APIDev] = None,
         f1connect_client: Optional[F1ConnectAPI] = None,
         jolpica_client: Optional[JolpicaAPI] = None,
+        cache_enabled: bool = True,
+        cache_db_path: Union[str, Path] = ".cache/pitstat.sqlite",
+        default_ttl: int = CacheManager.DEFAULT_TTL,
     ) -> None:
-        self.openf1 = openf1_client or OpenF1API()
-        self.f1api_dev = f1api_dev_client or F1APIDev()
-        self.f1connect = f1connect_client or F1ConnectAPI()
-        self.jolpica = jolpica_client or JolpicaAPI()
+        self.cache_enabled = cache_enabled
+        self.cache: Optional[CacheManager] = (
+            CacheManager(db_path=cache_db_path, default_ttl=default_ttl)
+            if cache_enabled
+            else None
+        )
+
+        client_cache_kwargs = {"cache": self.cache, "cache_enabled": cache_enabled}
+
+        self.openf1 = openf1_client or OpenF1API(**client_cache_kwargs)
+        self.f1api_dev = f1api_dev_client or F1APIDev(**client_cache_kwargs)
+        self.f1connect = f1connect_client or F1ConnectAPI(**client_cache_kwargs)
+        self.jolpica = jolpica_client or JolpicaAPI(**client_cache_kwargs)
 
         self._clients: Dict[str, BaseAPI] = {
             "openf1": self.openf1,
@@ -60,11 +74,32 @@ class F1APIManager:
             f"Provider '{name}' not found. Registered providers: {list(self._clients.keys())}"
         )
 
+    def clear_cache(
+        self,
+        season: Optional[int] = None,
+        provider: Optional[str] = None,
+    ) -> int:
+        """
+        Selectively clear cache records from the shared cache manager.
+
+        :param season: Optional season year to restrict deletion.
+        :param provider: Optional provider name to restrict deletion.
+        :return: Number of deleted records (0 if cache is disabled).
+        """
+        if self.cache is None:
+            return 0
+        return self.cache.clear(season=season, provider=provider)
+
     def get_data(
         self,
         endpoint: str,
         params: Optional[Union[Dict[str, Any], str]] = None,
         api: str = "openf1",
+        *,
+        refresh: bool = False,
+        cache: bool = True,
+        ttl: Optional[int] = None,
+        permanent: Optional[bool] = None,
     ) -> pd.DataFrame:
         """
         Query data from the specified API provider and normalize into a pandas DataFrame.
@@ -73,15 +108,26 @@ class F1APIManager:
         :param params: Optional query parameters dictionary or string.
         :param api: API provider selector: 'openf1' (default), 'f1api' (auto-routes f1api.dev/f1connect),
                     'f1connect', 'jolpica', or any custom registered provider name.
+        :param refresh: If True, bypass cache lookup and force fresh retrieval from network.
+        :param cache: If False, completely bypass caching (no read, no write).
+        :param ttl: Optional custom time-to-live in seconds for cached response.
+        :param permanent: Optional flag to force permanent caching or force TTL expiration.
         :return: Normalized pandas DataFrame.
         """
         api_norm = api.lower().strip().replace("-", "").replace("_", "")
 
+        cache_kwargs = {
+            "refresh": refresh,
+            "cache": cache,
+            "ttl": ttl,
+            "permanent": permanent,
+        }
+
         if api_norm == "openf1":
-            return self.openf1.get_data(endpoint=endpoint, params=params)
+            return self.openf1.get_data(endpoint=endpoint, params=params, **cache_kwargs)
 
         if api_norm == "jolpica":
-            return self.jolpica.get_data(endpoint=endpoint, params=params)
+            return self.jolpica.get_data(endpoint=endpoint, params=params, **cache_kwargs)
 
         if api_norm == "f1api":
             # Route between F1APIDev and F1ConnectAPI based on endpoint rules
@@ -92,15 +138,15 @@ class F1APIManager:
 
             for rule in self.f1api_dev.ENDPOINT_RULES:
                 if rule["pattern"].match(path_only):
-                    return self.f1api_dev.get_data(endpoint=clean, params=params)
+                    return self.f1api_dev.get_data(endpoint=clean, params=params, **cache_kwargs)
 
-            return self.f1connect.get_data(endpoint=clean, params=params)
+            return self.f1connect.get_data(endpoint=clean, params=params, **cache_kwargs)
 
         if api_norm == "f1connect":
-            return self.f1connect.get_data(endpoint=endpoint, params=params)
+            return self.f1connect.get_data(endpoint=endpoint, params=params, **cache_kwargs)
 
         if api_norm in self._clients:
-            return self._clients[api_norm].get_data(endpoint=endpoint, params=params)
+            return self._clients[api_norm].get_data(endpoint=endpoint, params=params, **cache_kwargs)
 
         raise ValueError(
             f"Unknown API provider '{api}'. Supported values include: 'openf1', 'f1api', 'f1connect', 'jolpica', "

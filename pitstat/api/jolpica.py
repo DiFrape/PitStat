@@ -1,7 +1,11 @@
-from typing import Any, Dict, List, Optional, Union
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Union
 import pandas as pd
 
 from .base import BaseAPI
+
+if TYPE_CHECKING:
+    from .cache import CacheManager
+
 
 
 def _unpack_race_results(
@@ -140,12 +144,15 @@ class JolpicaAPI(BaseAPI):
     """
 
     BASE_URL: str = "https://api.jolpi.ca/ergast/f1/"
+    PROVIDER_NAME: str = "jolpica"
 
     def __init__(
         self,
         base_url: str = BASE_URL,
         timeout: int = BaseAPI.DEFAULT_TIMEOUT,
         headers: Optional[Dict[str, str]] = None,
+        cache: Optional["CacheManager"] = None,
+        cache_enabled: bool = True,
     ) -> None:
         """
         Initialize the Jolpica API client.
@@ -153,8 +160,16 @@ class JolpicaAPI(BaseAPI):
         :param base_url: Root endpoint URL (defaults to https://api.jolpi.ca/ergast/f1/).
         :param timeout: Timeout in seconds for HTTP requests.
         :param headers: Optional custom HTTP headers.
+        :param cache: Optional CacheManager instance for response caching.
+        :param cache_enabled: Whether caching is globally enabled for this client.
         """
-        super().__init__(base_url=base_url, timeout=timeout, headers=headers)
+        super().__init__(
+            base_url=base_url,
+            timeout=timeout,
+            headers=headers,
+            cache=cache,
+            cache_enabled=cache_enabled,
+        )
 
     def _prepare_endpoint(self, endpoint: str) -> str:
         """
@@ -172,15 +187,30 @@ class JolpicaAPI(BaseAPI):
         self,
         endpoint: str,
         params: Optional[Union[Dict[str, Any], str]] = None,
+        *,
+        refresh: bool = False,
+        cache: bool = True,
+        ttl: Optional[int] = None,
+        permanent: Optional[bool] = None,
     ) -> pd.DataFrame:
         """
         Query Jolpica endpoint and return a normalized pandas DataFrame.
 
         :param endpoint: Target endpoint path (e.g., 'circuits/marina_bay/races', '2024/results').
         :param params: Optional query parameters dictionary or string (e.g., {'limit': 100}).
+        :param refresh: If True, bypass cache lookup and force fresh retrieval from network.
+        :param cache: If False, completely bypass caching (no read, no write).
+        :param ttl: Optional custom time-to-live in seconds for cached response.
+        :param permanent: Optional flag to force permanent caching or force TTL expiration.
         :return: Normalized pandas DataFrame.
         """
         prepared_endpoint = self._prepare_endpoint(endpoint)
         url = self._build_url(endpoint=prepared_endpoint, params=params)
-        data = self._fetch_json(url)
+        data = self._fetch_json(
+            url,
+            refresh=refresh,
+            cache=cache,
+            ttl=ttl,
+            permanent=permanent,
+        )
         return _parse_jolpica_response(data)

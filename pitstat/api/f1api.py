@@ -1,8 +1,12 @@
-from typing import Any, Callable, Dict, List, Optional, Pattern, Tuple, Union
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Pattern, Tuple, Union
 import re
 import pandas as pd
 
 from .base import BaseAPI
+
+if TYPE_CHECKING:
+    from .cache import CacheManager
+
 
 
 def _default_extract(data: Any) -> pd.DataFrame:
@@ -110,6 +114,7 @@ class F1APIDev(BaseAPI):
     """
 
     BASE_URL: str = "https://f1api.dev/api/"
+    PROVIDER_NAME: str = "f1apidev"
 
     ENDPOINT_RULES: List[Dict[str, Any]] = [
         {
@@ -144,8 +149,16 @@ class F1APIDev(BaseAPI):
         base_url: str = BASE_URL,
         timeout: int = BaseAPI.DEFAULT_TIMEOUT,
         headers: Optional[Dict[str, str]] = None,
+        cache: Optional["CacheManager"] = None,
+        cache_enabled: bool = True,
     ) -> None:
-        super().__init__(base_url=base_url, timeout=timeout, headers=headers)
+        super().__init__(
+            base_url=base_url,
+            timeout=timeout,
+            headers=headers,
+            cache=cache,
+            cache_enabled=cache_enabled,
+        )
 
     def _get_handler(self, clean_endpoint: str) -> Callable[[Any], pd.DataFrame]:
         path_only = clean_endpoint.split("?")[0]
@@ -158,13 +171,24 @@ class F1APIDev(BaseAPI):
         self,
         endpoint: str,
         params: Optional[Union[Dict[str, Any], str]] = None,
+        *,
+        refresh: bool = False,
+        cache: bool = True,
+        ttl: Optional[int] = None,
+        permanent: Optional[bool] = None,
     ) -> pd.DataFrame:
         clean_endpoint = endpoint.strip("/")
         if clean_endpoint.startswith("api/"):
             clean_endpoint = clean_endpoint[4:].lstrip("/")
 
         url = self._build_url(endpoint=clean_endpoint, params=params)
-        data = self._fetch_json(url)
+        data = self._fetch_json(
+            url,
+            refresh=refresh,
+            cache=cache,
+            ttl=ttl,
+            permanent=permanent,
+        )
         handler = self._get_handler(clean_endpoint)
         return handler(data)
 
@@ -245,13 +269,23 @@ class F1ConnectAPI(BaseAPI):
         },
     ]
 
+    PROVIDER_NAME: str = "f1connect"
+
     def __init__(
         self,
         base_url: str = BASE_URL,
         timeout: int = BaseAPI.DEFAULT_TIMEOUT,
         headers: Optional[Dict[str, str]] = None,
+        cache: Optional["CacheManager"] = None,
+        cache_enabled: bool = True,
     ) -> None:
-        super().__init__(base_url=base_url, timeout=timeout, headers=headers)
+        super().__init__(
+            base_url=base_url,
+            timeout=timeout,
+            headers=headers,
+            cache=cache,
+            cache_enabled=cache_enabled,
+        )
 
     def _get_handler(self, clean_endpoint: str) -> Callable[[Any], pd.DataFrame]:
         path_only = clean_endpoint.split("?")[0]
@@ -264,12 +298,23 @@ class F1ConnectAPI(BaseAPI):
         self,
         endpoint: str,
         params: Optional[Union[Dict[str, Any], str]] = None,
+        *,
+        refresh: bool = False,
+        cache: bool = True,
+        ttl: Optional[int] = None,
+        permanent: Optional[bool] = None,
     ) -> pd.DataFrame:
         clean_endpoint = endpoint.strip("/")
         if clean_endpoint.startswith("api/"):
             clean_endpoint = clean_endpoint[4:].lstrip("/")
 
         url = self._build_url(endpoint=clean_endpoint, params=params)
-        data = self._fetch_json(url)
+        data = self._fetch_json(
+            url,
+            refresh=refresh,
+            cache=cache,
+            ttl=ttl,
+            permanent=permanent,
+        )
         handler = self._get_handler(clean_endpoint)
         return handler(data)

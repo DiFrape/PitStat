@@ -7,6 +7,7 @@ historical results, standings, and telemetry from free public APIs.
 
 from .api import (
     BaseAPI,
+    CacheManager,
     F1APIError,
     F1DataParseError,
     F1RequestError,
@@ -17,10 +18,12 @@ from .api import (
     F1APIManager,
     default_manager,
     get_data,
+    clear_cache,
 )
 
 __all__ = [
     "BaseAPI",
+    "CacheManager",
     "F1APIError",
     "F1RequestError",
     "F1DataParseError",
@@ -31,4 +34,5 @@ __all__ = [
     "F1APIManager",
     "default_manager",
     "get_data",
+    "clear_cache",
 ]

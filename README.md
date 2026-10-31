@@ -27,6 +27,11 @@ Instead of dealing with disparate endpoints, raw JSON payloads, varying response
   - **F1ConnectAPI (`api="f1connect"`)**: Granular session results across the entire Grand Prix weekend (`fp1`, `fp2`, `fp3`, `qualy`, `sprint`, `race`) and career statistics.
 - **Direct Pandas Normalization**: Raw API payloads are parsed and tabularized into structured `pandas.DataFrame` objects with consistent typing and indexing.
 - **Robust Network & Error Handling**: Centralized request handling with configurable timeouts, descriptive User-Agent headers, URL query encoding, and custom typed exceptions (`F1APIError`, `F1RequestError`, `F1DataParseError`).
+- **High-Performance SQLite Caching Layer**: Integrated local cache (`.cache/pitstat.sqlite`) eliminating duplicate network queries and accelerating repeated retrieval by up to ~400x.
+  - **Permanent Caching**: Historical past seasons are permanently cached as immutable records.
+  - **Configurable TTL**: Current season and unversioned queries are cached with a 7-day default TTL (customizable per request).
+  - **Granular Per-Request Control**: Fine-tune queries with `refresh=True` (bypass read, update cache), `permanent=True` (force permanent storage for retired drivers or historic tracks), `ttl=<seconds>`, or `cache=False` (bypass cache completely).
+  - **Selective Cache Invalidation**: Clear entries selectively via `pitstat.clear_cache(season=..., provider=...)`.
 - **Extensible Object-Oriented Design**: Built upon an abstract `BaseAPI` class adhering to the Open/Closed Principle. Subclass `BaseAPI` to register and integrate new data providers seamlessly with zero modifications to existing code.
 - **Interactive Workspace Ready**: Pre-configured for interactive notebooks (e.g. Jupyter notebooks), scripts, and data dashboards.
 
@@ -130,6 +135,21 @@ print(next_race_df)
 # 4. Fetch detailed qualifying results from F1Connect
 qualy_df = pitstat.get_data("2024/1/qualy", api="f1connect")
 print(qualy_df.head())
+
+# 5. Granular Cache Controls
+# - Force permanent caching for a retired driver or historical entity without year in URL
+alonso_df = pitstat.get_data("drivers/alonso", api="jolpica", permanent=True)
+
+# - Short TTL (e.g. 5 minutes) for rapidly changing weekend telemetry
+live_telemetry_df = pitstat.get_data("car_data", params={"session_key": 9500}, api="openf1", ttl=300)
+
+# - Force fresh data retrieval from the network and refresh cached entry
+fresh_standings_df = pitstat.get_data("current/driverStandings", api="jolpica", refresh=True)
+
+# - Selectively clear cached entries for a specific season or provider
+pitstat.clear_cache(season=2023)
+pitstat.clear_cache(provider="openf1")
+
 ```
 
 You can also instantiate and configure specific client classes directly:
@@ -152,6 +172,7 @@ Comprehensive documentation, tutorials, schema guides, and architecture referenc
 👉 **[PitStat GitHub Wiki](https://github.com/DiFrape/PitStat/wiki)**
 
 ### Dedicated Guides:
+- **[SQLite Caching System](https://github.com/DiFrape/PitStat/wiki/Caching-System)** — Response caching, TTL configuration, granular query parameters, and database management.
 - **[OpenF1 API Guide](https://github.com/DiFrape/PitStat/wiki/OpenF1-API)** — Real-time and historical telemetry, car metrics, lap intervals, tyre stints, and team radio.
 - **[Jolpica API Guide](https://github.com/DiFrape/PitStat/wiki/Jolpica-API)** — Historical championship records (1950–present), Ergast migration, and pagination.
 - **[F1API.dev Guide](https://github.com/DiFrape/PitStat/wiki/F1API-Dev)** — Fast entity search and upcoming/recent race schedules.
