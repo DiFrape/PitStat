@@ -2,6 +2,7 @@ from typing import TYPE_CHECKING, Any, Dict, Optional, Union
 import pandas as pd
 
 from .base import BaseAPI
+from .schema import apply_schema
 
 if TYPE_CHECKING:
     from .cache import CacheManager
@@ -46,6 +47,9 @@ class OpenF1API(BaseAPI):
         endpoint: str,
         params: Optional[Union[Dict[str, Any], str]] = None,
         *,
+        convert_dtypes: bool = True,
+        downcast: bool = True,
+        parse_timedeltas: bool = True,
         refresh: bool = False,
         cache: bool = True,
         ttl: Optional[int] = None,
@@ -56,6 +60,9 @@ class OpenF1API(BaseAPI):
 
         :param endpoint: Target endpoint (e.g., 'sessions', 'car_data', 'laps', 'drivers').
         :param params: Optional query parameters dictionary or string.
+        :param convert_dtypes: If True, automatically infer and convert columns to canonical dtypes.
+        :param downcast: If True and convert_dtypes is True, downcast numeric columns and convert categories.
+        :param parse_timedeltas: If True and convert_dtypes is True, parse lap and sector times into pd.Timedelta.
         :param refresh: If True, bypass cache lookup and force fresh retrieval from network.
         :param cache: If False, completely bypass caching (no read, no write).
         :param ttl: Optional custom time-to-live in seconds for cached response.
@@ -74,4 +81,12 @@ class OpenF1API(BaseAPI):
         if not data:
             return pd.DataFrame()
 
-        return pd.json_normalize(data)
+        df = pd.json_normalize(data)
+        if convert_dtypes:
+            df = apply_schema(
+                df,
+                provider=self.PROVIDER_NAME,
+                downcast=downcast,
+                parse_timedeltas=parse_timedeltas,
+            )
+        return df

@@ -143,6 +143,9 @@ class BaseAPI(ABC):
         endpoint: str,
         params: Optional[Union[Dict[str, Any], str]] = None,
         *,
+        convert_dtypes: bool = True,
+        downcast: bool = True,
+        parse_timedeltas: bool = True,
         refresh: bool = False,
         cache: bool = True,
         ttl: Optional[int] = None,
@@ -153,6 +156,9 @@ class BaseAPI(ABC):
 
         :param endpoint: Target API endpoint.
         :param params: Optional parameters dictionary or query string.
+        :param convert_dtypes: If True, automatically infer and convert columns to canonical dtypes.
+        :param downcast: If True and convert_dtypes is True, downcast numeric columns and convert categories.
+        :param parse_timedeltas: If True and convert_dtypes is True, parse lap and sector times into pd.Timedelta.
         :param refresh: If True, bypass cache lookup and force fresh retrieval from network.
         :param cache: If False, completely bypass caching (no read, no write).
         :param ttl: Optional custom time-to-live in seconds for cached response.

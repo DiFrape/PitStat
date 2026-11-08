@@ -3,6 +3,7 @@ import re
 import pandas as pd
 
 from .base import BaseAPI
+from .schema import apply_schema
 
 if TYPE_CHECKING:
     from .cache import CacheManager
@@ -172,6 +173,9 @@ class F1APIDev(BaseAPI):
         endpoint: str,
         params: Optional[Union[Dict[str, Any], str]] = None,
         *,
+        convert_dtypes: bool = True,
+        downcast: bool = True,
+        parse_timedeltas: bool = True,
         refresh: bool = False,
         cache: bool = True,
         ttl: Optional[int] = None,
@@ -190,7 +194,15 @@ class F1APIDev(BaseAPI):
             permanent=permanent,
         )
         handler = self._get_handler(clean_endpoint)
-        return handler(data)
+        df = handler(data)
+        if convert_dtypes and not df.empty:
+            df = apply_schema(
+                df,
+                provider=self.PROVIDER_NAME,
+                downcast=downcast,
+                parse_timedeltas=parse_timedeltas,
+            )
+        return df
 
 
 class F1ConnectAPI(BaseAPI):
@@ -299,6 +311,9 @@ class F1ConnectAPI(BaseAPI):
         endpoint: str,
         params: Optional[Union[Dict[str, Any], str]] = None,
         *,
+        convert_dtypes: bool = True,
+        downcast: bool = True,
+        parse_timedeltas: bool = True,
         refresh: bool = False,
         cache: bool = True,
         ttl: Optional[int] = None,
@@ -317,4 +332,12 @@ class F1ConnectAPI(BaseAPI):
             permanent=permanent,
         )
         handler = self._get_handler(clean_endpoint)
-        return handler(data)
+        df = handler(data)
+        if convert_dtypes and not df.empty:
+            df = apply_schema(
+                df,
+                provider=self.PROVIDER_NAME,
+                downcast=downcast,
+                parse_timedeltas=parse_timedeltas,
+            )
+        return df

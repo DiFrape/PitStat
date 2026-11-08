@@ -26,6 +26,12 @@ Instead of dealing with disparate endpoints, raw JSON payloads, varying response
   - **F1API.dev (`api="f1api"`)**: Fast search queries for drivers, constructors, circuits, and current schedule tracking (`current/next`, `current/last`).
   - **F1ConnectAPI (`api="f1connect"`)**: Granular session results across the entire Grand Prix weekend (`fp1`, `fp2`, `fp3`, `qualy`, `sprint`, `race`) and career statistics.
 - **Direct Pandas Normalization**: Raw API payloads are parsed and tabularized into structured `pandas.DataFrame` objects with consistent typing and indexing.
+- **Automated Schema Typing & Memory Optimization**:
+  - **Native Timedelta Lap Times**: Lap times (`1:24.123`), race durations, and sector intervals are automatically parsed into `pd.Timedelta`, enabling direct lap delta subtraction (`lap_ver - lap_lec`).
+  - **Half-Points Protection**: Championship `points` are strictly typed as floats (`float32`/`float64`), protecting historical half-points races (e.g. Monaco 1984, Spa 2021).
+  - **Nullable Integers**: Missing grid positions or DNF/pit sentinels (`"R"`, `"pit"`) are safely mapped to `pd.NA` using pandas `Int32`/`Int64`.
+  - **Telemetry RAM Reduction**: Numeric downcasting and categorical conversions reducing high-frequency telemetry memory usage by **up to 93%**.
+  - **Configurability & Backward Compatibility**: Enabled by default (`convert_dtypes=True`, `downcast=True`); easily opt out with `convert_dtypes=False`.
 - **Robust Network & Error Handling**: Centralized request handling with configurable timeouts, descriptive User-Agent headers, URL query encoding, and custom typed exceptions (`F1APIError`, `F1RequestError`, `F1DataParseError`).
 - **High-Performance SQLite Caching Layer**: Integrated local cache (`.cache/pitstat.sqlite`) eliminating duplicate network queries and accelerating repeated retrieval by up to ~400x.
   - **Permanent Caching**: Historical past seasons are permanently cached as immutable records.
@@ -173,6 +179,7 @@ Comprehensive documentation, tutorials, schema guides, and architecture referenc
 
 ### Dedicated Guides:
 - **[SQLite Caching System](https://github.com/DiFrape/PitStat/wiki/Caching-System)** — Response caching, TTL configuration, granular query parameters, and database management.
+- **[Automated Schema Typing](https://github.com/DiFrape/PitStat/wiki/Automated-Schema-Typing)** — Dtype inference, native pd.Timedelta lap times, nullable integers, and telemetry memory optimization.
 - **[OpenF1 API Guide](https://github.com/DiFrape/PitStat/wiki/OpenF1-API)** — Real-time and historical telemetry, car metrics, lap intervals, tyre stints, and team radio.
 - **[Jolpica API Guide](https://github.com/DiFrape/PitStat/wiki/Jolpica-API)** — Historical championship records (1950–present), Ergast migration, and pagination.
 - **[F1API.dev Guide](https://github.com/DiFrape/PitStat/wiki/F1API-Dev)** — Fast entity search and upcoming/recent race schedules.

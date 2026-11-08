@@ -8,6 +8,7 @@ from .openf1 import OpenF1API
 from .f1api import F1APIDev, F1ConnectAPI
 from .jolpica import JolpicaAPI
 from .manager import F1APIManager
+from .schema import apply_schema, parse_lap_time
 
 # Global default manager instance for quick and easy access
 default_manager = F1APIManager()
@@ -25,6 +26,8 @@ __all__ = [
     "F1ConnectAPI",
     "JolpicaAPI",
     "F1APIManager",
+    "apply_schema",
+    "parse_lap_time",
     "default_manager",
     "get_data",
     "clear_cache",

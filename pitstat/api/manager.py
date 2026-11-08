@@ -96,6 +96,9 @@ class F1APIManager:
         params: Optional[Union[Dict[str, Any], str]] = None,
         api: str = "openf1",
         *,
+        convert_dtypes: bool = True,
+        downcast: bool = True,
+        parse_timedeltas: bool = True,
         refresh: bool = False,
         cache: bool = True,
         ttl: Optional[int] = None,
@@ -108,6 +111,9 @@ class F1APIManager:
         :param params: Optional query parameters dictionary or string.
         :param api: API provider selector: 'openf1' (default), 'f1api' (auto-routes f1api.dev/f1connect),
                     'f1connect', 'jolpica', or any custom registered provider name.
+        :param convert_dtypes: If True, automatically infer and convert columns to canonical dtypes.
+        :param downcast: If True and convert_dtypes is True, downcast numeric columns and convert categories.
+        :param parse_timedeltas: If True and convert_dtypes is True, parse lap and sector times into pd.Timedelta.
         :param refresh: If True, bypass cache lookup and force fresh retrieval from network.
         :param cache: If False, completely bypass caching (no read, no write).
         :param ttl: Optional custom time-to-live in seconds for cached response.
@@ -116,7 +122,10 @@ class F1APIManager:
         """
         api_norm = api.lower().strip().replace("-", "").replace("_", "")
 
-        cache_kwargs = {
+        query_kwargs = {
+            "convert_dtypes": convert_dtypes,
+            "downcast": downcast,
+            "parse_timedeltas": parse_timedeltas,
             "refresh": refresh,
             "cache": cache,
             "ttl": ttl,
@@ -124,10 +133,10 @@ class F1APIManager:
         }
 
         if api_norm == "openf1":
-            return self.openf1.get_data(endpoint=endpoint, params=params, **cache_kwargs)
+            return self.openf1.get_data(endpoint=endpoint, params=params, **query_kwargs)
 
         if api_norm == "jolpica":
-            return self.jolpica.get_data(endpoint=endpoint, params=params, **cache_kwargs)
+            return self.jolpica.get_data(endpoint=endpoint, params=params, **query_kwargs)
 
         if api_norm == "f1api":
             # Route between F1APIDev and F1ConnectAPI based on endpoint rules
@@ -138,15 +147,15 @@ class F1APIManager:
 
             for rule in self.f1api_dev.ENDPOINT_RULES:
                 if rule["pattern"].match(path_only):
-                    return self.f1api_dev.get_data(endpoint=clean, params=params, **cache_kwargs)
+                    return self.f1api_dev.get_data(endpoint=clean, params=params, **query_kwargs)
 
-            return self.f1connect.get_data(endpoint=clean, params=params, **cache_kwargs)
+            return self.f1connect.get_data(endpoint=clean, params=params, **query_kwargs)
 
         if api_norm == "f1connect":
-            return self.f1connect.get_data(endpoint=endpoint, params=params, **cache_kwargs)
+            return self.f1connect.get_data(endpoint=endpoint, params=params, **query_kwargs)
 
         if api_norm in self._clients:
-            return self._clients[api_norm].get_data(endpoint=endpoint, params=params, **cache_kwargs)
+            return self._clients[api_norm].get_data(endpoint=endpoint, params=params, **query_kwargs)
 
         raise ValueError(
             f"Unknown API provider '{api}'. Supported values include: 'openf1', 'f1api', 'f1connect', 'jolpica', "
